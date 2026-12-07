@@ -386,4 +386,116 @@ table.board th:first-child {
     color: LinkText;
     text-decoration: underline;
   }
+  .cell-slot.is-fault,
+  .board-cell-view.is-fault {
+    border: 2px solid Mark;
+  }
+  .fault-toggle.is-fault,
+  .fault-badge {
+    border: 1px solid CanvasText;
+  }
+  .fault-block {
+    border: 2px solid LinkText;
+  }
+}
+
+/* 坏触点标记（盘面与轮候） */
+.board-hint {
+  color: var(--subtle);
+  font-size: .85rem;
+  margin-block: 0 .55rem;
+}
+.fault-heading {
+  margin-top: 1.4rem;
+}
+#fault-panel {
+  margin-bottom: 1.2rem;
+}
+.fault-alerts {
+  display: grid;
+  gap: .5rem;
+  margin-bottom: .7rem;
+}
+.fault-block {
+  margin: 0;
+  padding: .55rem .75rem;
+  border: 1px solid #d9a08f;
+  border-radius: .35rem;
+  background: #fbe7e2;
+  color: #913522;
+  font-weight: 620;
+}
+.fault-sealed {
+  margin: 0;
+  padding-left: 1.3rem;
+  color: #7a4a1d;
+}
+.fault-hint {
+  margin-top: .55rem;
+  color: var(--subtle);
+  font-size: .85rem;
+}
+.board .cell-slot {
+  display: flex;
+  flex-direction: column;
+  gap: .22rem;
+  height: 100%;
+  padding: .15rem;
+  border-radius: .3rem;
+}
+.board .cell-slot.is-fault {
+  background: #f7e4de;
+  outline: 1px solid #c08a7c;
+}
+.board .cell-slot > button[data-cell] {
+  flex: 1 1 auto;
+}
+.board .fault-toggle {
+  width: auto;
+  align-self: stretch;
+  min-height: 1.55rem;
+  padding: .05rem .4rem;
+  font-size: .72rem;
+  font-weight: 700;
+  border-radius: .25rem;
+  color: #7c2415;
+  border-color: #c08a7c;
+  background: #fff;
+}
+.board .fault-toggle:hover:not(:disabled) {
+  background: #f3d6cd;
+}
+.board .fault-toggle.is-fault {
+  color: #fff;
+  background: #a63a24;
+  border-color: #a63a24;
+}
+.board .fault-toggle.is-fault:hover:not(:disabled) {
+  background: #8a2f1c;
+}
+.board-cell-view {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .15rem;
+  width: 100%;
+  padding: .15rem;
+  border-radius: .3rem;
+}
+.board-cell-view.is-fault {
+  background: #f7e4de;
+  outline: 1px solid #c08a7c;
+}
+.fault-badge {
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: #fff;
+  background: #a63a24;
+  border-radius: .25rem;
+  padding: .02rem .4rem;
+  white-space: nowrap;
+}
+.fault-actions {
+  margin-block: .6rem 0;
 }

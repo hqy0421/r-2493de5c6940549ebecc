@@ -1,4 +1,4 @@
-import {buildPlan} from "../../src/scan.js";
+import {buildFullPlan, buildPlan} from "../../src/scan.js";
 
 function rootCost(length, destination, from) {
   return (length + destination - from) % length;
@@ -23,6 +23,15 @@ export function modelPlan(profile, weights, hold) {
     throw new Error("计划按压时长必须满足当前短按范围");
   }
   const plan = buildPlan(profile);
+  // 名义路径（含坏格）用于给落在坏格上的目标保留身份与位置，
+  // 计时只对实际可达的路径计算。
+  const fullPlan = buildFullPlan(profile);
+  const nominal = new Map();
+  fullPlan.forEach((branch, branchIndex) => {
+    branch.items.forEach((item, innerIndex) => {
+      nominal.set(item.id, {branch, branchIndex, innerIndex});
+    });
+  });
   const list = pathRows(plan);
   const byID = new Map(list.map(row => [row.item.id, row]));
   const weightByID = new Map(weights.map(row => [row.id, row.weight]));
@@ -37,22 +46,42 @@ export function modelPlan(profile, weights, hold) {
     count += weight;
     return {...row, weight, first, average, worst};
   });
+  const itemById = new Map(profile.items.map(item => [item.id, item]));
   const sequence = [];
   let previous = 0;
   let cumulative = 0;
   for (const [index, id] of profile.targets.entries()) {
     const row = byID.get(id);
+    if (!row) {
+      // 目标恰在坏触点（或其所在组被整组封闭）：保留原目标与名义位置，
+      // 不编造到达时间，由开练前评估拦截。
+      const nominalRow = nominal.get(id) ?? null;
+      sequence.push({
+        index: index + 1,
+        id,
+        item: itemById.get(id) ?? null,
+        branch: nominalRow?.branch ?? null,
+        branchIndex: nominalRow?.branchIndex ?? null,
+        innerIndex: nominalRow?.innerIndex ?? null,
+        dwellCount: null,
+        time: null,
+        cumulative,
+        blocked: true,
+      });
+      continue;
+    }
     const dwellCount = rootCost(plan.length, row.branchIndex, previous) + row.innerIndex;
     const time = accessTime(dwellCount, 0, profile, hold);
     cumulative += time;
-    sequence.push({...row, index: index + 1, dwellCount, time, cumulative});
+    sequence.push({...row, index: index + 1, dwellCount, time, cumulative, blocked: false});
     previous = row.branchIndex;
   }
   return {
     plan, access: access.sort(comparePath), sequence, assumedHold: hold,
     weighted: count === 0 ? null : weightedSum / count,
-    worst: access[0].worst,
+    worst: access.length ? access[0].worst : null,
     total: cumulative,
+    blocked: sequence.filter(row => row.blocked),
   };
 }
 

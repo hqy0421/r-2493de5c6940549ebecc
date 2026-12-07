@@ -66,18 +66,42 @@ export function tableBox(headers, rows, name, empty, rowHeaders = false) {
   return wrapper;
 }
 
-export function boardBox(grid, selected, choose) {
+export function boardBox(grid, selected, choose, options = {}) {
+  const {faultIds = [], onToggleFault = null} = options;
+  const faultSet = new Set(faultIds);
   const columns = grid[0].map((_, i) => "列 " + (i + 1));
   const rows = grid.map((row, i) => [
     "行 " + (i + 1),
     ...row.map(item => {
       if (!item) return node("span", "—", "blank");
-      if (!choose) return item.label;
+      const faulted = faultSet.has(item.id);
+      if (!choose) {
+        const view = node("span", undefined, "board-cell-view" + (faulted ? " is-fault" : ""));
+        view.append(node("span", item.label, "board-label"));
+        if (faulted) view.append(node("span", "坏触点", "fault-badge"));
+        return view;
+      }
+      const slot = node("div", undefined, "cell-slot" + (faulted ? " is-fault" : ""));
       const focus = control(item.label, () => choose(item.id));
       focus.dataset.cell = item.id;
       focus.setAttribute("aria-pressed", String(item.id === selected));
-      focus.setAttribute("aria-label", item.label + "，第 " + item.row + " 行第 " + item.col + " 列");
-      return focus;
+      focus.setAttribute("aria-label", item.label + "，第 " + item.row + " 行第 " + item.col + " 列"
+        + (faulted ? "，已标记坏触点，扫描跳过" : ""));
+      slot.append(focus);
+      if (onToggleFault) {
+        const toggle = control(faulted ? "恢复" : "坏", () => onToggleFault(item.id));
+        toggle.type = "button";
+        toggle.className = "fault-toggle" + (faulted ? " is-fault" : "");
+        toggle.dataset.faultToggle = item.id;
+        toggle.setAttribute("aria-pressed", String(faulted));
+        toggle.setAttribute("aria-label",
+          (faulted ? "恢复" : "标记") + item.label + "（第 " + item.row + " 行第 " + item.col + " 列）的坏触点");
+        toggle.title = faulted ? "恢复该触点，扫描重新经过此格" : "标记为坏触点，扫描不再停在这一格";
+        slot.append(toggle);
+      } else if (faulted) {
+        slot.append(node("span", "坏触点", "fault-badge"));
+      }
+      return slot;
     }),
   ]);
   const box = tableBox(["", ...columns], rows, "实际板面", null, true);

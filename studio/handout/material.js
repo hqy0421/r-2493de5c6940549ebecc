@@ -1,5 +1,5 @@
 import {physicalCaption, physicalGrid} from "../plan/grid.js";
-import {buildPlan} from "../../src/scan.js";
+import {assessFaults, buildFullPlan} from "../../src/scan.js";
 
 const keys = new Map([
   ["Space", "空格"], ["Enter", "Enter"], ["KeyJ", "J"], ["KeyK", "K"],
@@ -18,7 +18,8 @@ export function describeTiming(profile) {
 
 export function createHandout(record) {
   const {profile, briefing} = record;
-  const plan = buildPlan(profile);
+  const plan = buildFullPlan(profile);
+  const faults = assessFaults(profile);
   const items = new Map();
   for (const branch of plan) {
     branch.items.forEach((item, index) => {
@@ -28,6 +29,7 @@ export function createHandout(record) {
         branch: branch.label,
         position: physicalCaption(item),
         order: index + 1,
+        faulted: faults.faultSet.has(item.id),
       });
     });
   }
@@ -38,6 +40,10 @@ export function createHandout(record) {
     modified: record.modified,
     timing: describeTiming(profile),
     grid: physicalGrid(profile.items),
+    faultIds: faults.faultIds,
+    faults: faults.faults,
+    sealedBranches: faults.sealedBranches,
+    blockedTargets: faults.blockedTargets,
     targets: profile.targets.map((id, i) => ({number: i + 1, ...items.get(id)})),
     callouts: briefing.prompts.map((line, i) => ({
       number: i + 1, text: line.text, ...items.get(line.id),
@@ -47,7 +53,7 @@ export function createHandout(record) {
 
 export function groupReference(profile) {
   const references = new Map();
-  for (const {items, label} of buildPlan(profile)) {
+  for (const {items, label} of buildFullPlan(profile)) {
     items.forEach((item, index) => {
       references.set(item.id, {
         label,

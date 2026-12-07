@@ -76,3 +76,54 @@ thead th { color: var(--muted); background: #f2f6f1; }
   outline: .16rem solid currentColor;
   outline-offset: .2rem;
 }
+
+/* 坏触点标记：练习页提示条与板面格状态 */
+#fault-notice {
+  margin: .45rem 0 .25rem;
+  padding: .5rem .7rem;
+  border-radius: .45rem;
+  border: 1px solid;
+  font-size: .86rem;
+  line-height: 1.5;
+}
+#fault-notice[hidden] { display: none; }
+#fault-notice.is-info {
+  background: #fdf3e2;
+  border-color: #d3a447;
+  color: #6b4a12;
+}
+#fault-notice.is-blocked {
+  background: #fbe7e2;
+  border-color: #c0563f;
+  color: #7c2415;
+  font-weight: 650;
+}
+.cell.is-fault {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .12rem;
+  background: repeating-linear-gradient(45deg, #f4e2dd, #f4e2dd 6px, #ecd3cc 6px, #ecd3cc 12px);
+  border-color: #c08a7c;
+  color: #7c2415;
+}
+.cell.is-fault .cell-label {
+  font-weight: 650;
+  text-decoration: line-through;
+  text-decoration-color: rgba(124, 36, 21, .55);
+}
+.fault-tag {
+  align-self: center;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #fff;
+  background: #a63a24;
+  border-radius: .25rem;
+  padding: .02rem .4rem;
+}
+@media (forced-colors: active) {
+  .cell.is-fault { border: 2px solid Mark; }
+  .fault-tag { border: 1px solid CanvasText; }
+  #fault-notice.is-blocked { border: 2px solid LinkText; }
+}

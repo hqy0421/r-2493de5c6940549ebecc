@@ -114,6 +114,21 @@ export class StudioState {
     });
   }
 
+  // 标记/恢复本次板面的坏触点。坏触点保存在板面方案上（随方案架与
+  // “装入练习器”一起流转），但不改动项目、坐标与目标序列。
+  async saveFaults(key, expected, faults) {
+    const ids = [...new Set(Array.isArray(faults) ? faults : [])];
+    return this.edit(key, expected, record => {
+      const profile = {...record.profile, faults: ids};
+      return shapeRecord(record, {profile}, this.now());
+    });
+  }
+
+  // 语义别名，便于按“坏触点”命名的调用方使用。
+  saveBrokenContacts(key, expected, broken) {
+    return this.saveFaults(key, expected, broken);
+  }
+
   async saveBriefing(key, expected, briefing) {
     return this.edit(key, expected, record => {
       return shapeRecord(record, {briefing: readBriefing(record.profile, briefing)}, this.now());

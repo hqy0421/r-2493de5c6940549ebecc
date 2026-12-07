@@ -1,5 +1,5 @@
-import { loadProfile, saveProfile } from '../config/profile.js';
-import { buildPlan } from '../engine/scan.js';
+import { loadProfile, saveProfile, validateProfile, STORAGE_KEY } from '../config/profile.js';
+import { buildPlan, assessFaults, faultBlockMessage } from '../engine/scan.js';
 import { Practice } from '../engine/practice.js';
 import { EVENT_LABELS } from '../trace/journal.js';
 
@@ -85,13 +85,23 @@ function drawLayout(profile, plan) {
   displayProfile = profile;
   activeId = undefined;
   cells = new Map();
+  const faultSet = new Set(profile.faults ?? []);
   const width = Math.max(...profile.items.map(item => item.col));
   $('board').style.gridTemplateColumns = 'repeat(' + width + ', minmax(0, 1fr))';
   $('board').replaceChildren(...profile.items.map(item => {
-    const cell = node('div', item.label);
-    cell.className = 'cell';
+    const faulted = faultSet.has(item.id);
+    const cell = node('div');
+    cell.className = 'cell' + (faulted ? ' is-fault' : '');
     cell.style.gridArea = item.row + ' / ' + item.col;
     cell.dataset.item = item.id;
+    if (faulted) {
+      cell.dataset.fault = 'true';
+      cell.setAttribute('aria-label', item.label + ' · 坏触点，扫描跳过');
+      cell.append(node('span', item.label, 'cell-label'));
+      cell.append(node('span', '坏触点', 'fault-tag'));
+    } else {
+      cell.textContent = item.label;
+    }
     cells.set(item.id, cell);
     return cell;
   }));
@@ -156,6 +166,37 @@ function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
 }
 
+// 开练前的坏触点检查：有目标落在坏格时明确指出并拦下本轮；
+// 仅存在不影响目标的坏格时给出提示，扫描本身已在引擎层跳过。
+function renderFaultNotice() {
+  const box = $('fault-notice');
+  if (!box || !saved) return null;
+  const report = assessFaults(saved);
+  if (report.blockedTargets.length) {
+    box.className = 'fault-notice is-blocked';
+    box.setAttribute('role', 'alert');
+    box.textContent = faultBlockMessage(report)
+      + ' 请回到带练准备工作台的“盘面与轮候”恢复该触点并重新装入；原目标不会被删除。';
+    box.hidden = false;
+    $('start').setAttribute('aria-describedby', 'fault-notice');
+  } else if (report.faultIds.length) {
+    const skipped = report.faults.map(fault => '「' + fault.label + '」').join('、');
+    const sealed = report.sealedBranches.map(branch => branch.label).join('、');
+    box.className = 'fault-notice is-info';
+    box.setAttribute('role', 'status');
+    box.textContent = '本次板面已标记坏触点并从实际扫描中跳过：' + skipped + '。'
+      + (sealed ? '整组全封，已跳过：' + sealed + '；' : '')
+      + '其他组按原次序扫描，当前目标均可到达。';
+    box.hidden = false;
+    $('start').removeAttribute('aria-describedby');
+  } else {
+    box.hidden = true;
+    box.textContent = '';
+    $('start').removeAttribute('aria-describedby');
+  }
+  return report;
+}
+
 function render() {
   const phase = practice?.phase;
   const active = phase === 'running';
@@ -195,6 +236,16 @@ function pause(reason) {
 }
 
 function begin() {
+  const report = renderFaultNotice();
+  if (report && !report.ready) {
+    // 目标恰在坏格（或板面已无可扫描格）：不启动注定选不到的一轮，
+    // 也不改写 profile.targets——恢复触点后原目标照常演练。
+    setText('save-status', report.blockedTargets.length
+      ? '开练已阻止：有练习目标位于坏触点，原目标已保留。'
+      : '开练已阻止：当前板面没有可扫描的触点。');
+    $('fault-notice')?.scrollIntoView({block: 'nearest'});
+    return;
+  }
   cancelAnimationFrame(frameId);
   practice = new Practice(saved, performance.now());
   drawLayout(practice.profile, practice.plan);
@@ -228,6 +279,25 @@ surface.addEventListener('blur', () => pause('focus'));
 window.addEventListener('blur', () => pause('blur'));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause('hidden');
+});
+
+// 工作台在另一个页面“装入练习器”会写入同一个本机方案键；
+// 收到变更后刷新待开练方案与坏触点提示（不打断进行中的一轮）。
+window.addEventListener('storage', event => {
+  if (event.key !== STORAGE_KEY || !event.newValue) return;
+  try {
+    const next = validateProfile(JSON.parse(event.newValue));
+    saved = next;
+    draftBase = next;
+    if (!practice || practice.phase === 'stopped') {
+      drawLayout(saved, buildPlan(saved));
+    }
+    renderFaultNotice();
+    render();
+    setText('save-status', '工作台已装入更新后的板面（含坏触点标记），下一轮生效。');
+  } catch {
+    // 外部数据无法读取时保留当前方案，不覆盖正在使用的练习。
+  }
 });
 
 $('start').addEventListener('click', begin);
@@ -265,6 +335,7 @@ form.addEventListener('submit', event => {
       drawLayout(saved, buildPlan(saved));
       render();
     }
+    renderFaultNotice();
     setText('save-status', practice ? '已保存。下一轮使用新方案。' : '已保存本机方案。');
   } catch (error) {
     setText('save-status', '保存失败 · ' + error.message);
@@ -280,6 +351,7 @@ try {
   fillEditor(saved);
   drawLayout(saved, buildPlan(saved));
   render();
+  renderFaultNotice();
   setText('save-status', warning);
   for (const id of ['start', 'sample', 'save']) $(id).disabled = false;
 } catch (error) {

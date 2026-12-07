@@ -1,4 +1,5 @@
 import {Practice} from "../../src/practice.js";
+import {faultBlockMessage} from "../../src/scan.js";
 import {modelPlan} from "./budget.js";
 
 export function rehearsalStatus(trial, expected) {
@@ -70,6 +71,28 @@ function sampleRow(engine, expected, hold, preparedAt) {
 
 export function rehearseGoals(profile, hold) {
   const estimate = modelPlan(profile, [], hold);
+  const blocked = estimate.sequence.filter(row => row.blocked);
+  if (blocked.length) {
+    // 目标落在坏格时不启动注定选不到的试按；原目标序列原样保留。
+    const report = {
+      blockedTargets: blocked.map(row => ({
+        index: row.index - 1, id: row.id, label: row.item?.label ?? row.id,
+        row: row.item?.row ?? null, col: row.item?.col ?? null,
+        branchLabel: row.branch?.label ?? null,
+        position: row.innerIndex !== null ? row.innerIndex + 1 : null,
+        total: row.branch?.items.length ?? null, faulted: true,
+      })),
+    };
+    return {
+      rows: [],
+      complete: false,
+      targetCount: estimate.sequence.length,
+      elapsed: 0,
+      failure: faultBlockMessage(report) + ' 可在板面标记中恢复触点后重新试按。',
+      blocked: report.blockedTargets,
+      trace: null,
+    };
+  }
   const trial = new Practice(profile, 0);
   const rows = [];
   let elapsed = 0;

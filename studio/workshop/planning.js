@@ -1,6 +1,7 @@
 import {matchingScenario} from "../plan/budget.js";
 import {checkGrid, orientedNeighbors} from "../plan/grid.js";
 import {groupReference} from "../handout/material.js";
+import {assessFaults} from "../../src/scan.js";
 
 export function millis(number) {
   if (number === null) {
@@ -47,6 +48,29 @@ export class PlanningSession {
 
   weightRows() {
     return [...this.weights].map(([id, weight]) => ({id, weight}));
+  }
+
+  faultAssessment() {
+    return assessFaults(this.record.profile);
+  }
+
+  faultIds() {
+    return [...(this.record.profile.faults ?? [])];
+  }
+
+  hasItem(id) {
+    return this.groupByItem.has(id);
+  }
+
+  // 返回标记切换后的完整坏触点 id 列表（保持板面项目顺序）。
+  toggleFaultIds(id) {
+    if (!this.hasItem(id)) {
+      throw new Error("这个格子不在当前板面上");
+    }
+    const current = new Set(this.record.profile.faults ?? []);
+    if (current.has(id)) current.delete(id);
+    else current.add(id);
+    return this.record.profile.items.map(item => item.id).filter(itemId => current.has(itemId));
   }
 
   results() {

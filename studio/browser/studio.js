@@ -37,10 +37,18 @@ async function start() {
     return;
   }
   const shelf = new ShelfView(runtime, $("shelf"), notify, render);
-  const planning = new PlanningView($("plan"), notify, async (key, generation, weights) => {
-    const record = await runtime.saveWeights(key, generation, weights);
-    render(runtime.current === key ? "plan" : undefined);
-    return {record, generation: runtime.shelf.generation};
+  const planning = new PlanningView($("plan"), notify, {
+    saveWeights: async (key, generation, weights) => {
+      const record = await runtime.saveWeights(key, generation, weights);
+      render(runtime.current === key ? "plan" : undefined);
+      return {record, generation: runtime.shelf.generation};
+    },
+    saveFaults: async (key, generation, faults) => {
+      const record = await runtime.saveFaults(key, generation, faults);
+      render(runtime.current === key ? "plan" : undefined);
+      return {record, generation: runtime.shelf.generation};
+    },
+    activate: () => runtime.activate(),
   });
   const briefing = new BriefingView($("handout"), notify, async (key, generation, values) => {
     const record = await runtime.saveBriefing(key, generation, values);

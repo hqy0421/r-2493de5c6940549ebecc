@@ -87,6 +87,7 @@
       <div class="layout-panes">
         <div>
           <h2>实际板面</h2>
+          <p class="board-hint">点击格子查看相邻项目；用格角的“坏 / 恢复”标记本次板面的实体坏触点，实际扫描会跳过这些格，整组全封时跳过该组。</p>
           <div id="blueprint"></div>
         </div>
         <div>
@@ -95,6 +96,11 @@
         </div>
       </div>
       <div id="warnings"></div>
+      <div class="heading fault-heading">
+        <h2 id="fault-title">坏触点标记 · 本次板面</h2>
+        <button type="button" id="fault-activate" class="primary">装入练习器</button>
+      </div>
+      <div id="fault-panel" aria-live="polite"></div>
       <div class="heading">
         <h2>扫描轮候估算</h2>
         <button id="access-export" type="button">下载逐格估算 CSV</button>

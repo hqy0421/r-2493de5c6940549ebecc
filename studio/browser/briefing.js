@@ -42,13 +42,34 @@ function promptContent(handout, options) {
   return nodes;
 }
 
+function faultSheet(handout) {
+  if (!handout.faultIds?.length) return null;
+  const nodes = [node("h2", "本次板面坏触点")];
+  const lines = handout.faults.map(fault =>
+    fault.label + "（" + fault.id + "，第 " + fault.row + " 行第 " + fault.col + " 列，"
+      + (fault.branchLabel ?? "") + "第 " + fault.position + " / " + fault.total + " 格）：扫描跳过");
+  const list = node("ul");
+  for (const line of lines) list.append(node("li", line));
+  nodes.push(list);
+  if (handout.sealedBranches?.length) {
+    nodes.push(node("p", "整组全封已跳过：" + handout.sealedBranches.map(branch => branch.label).join("、") + "。"));
+  }
+  if (handout.blockedTargets?.length) {
+    nodes.push(node("p", "待练目标在坏格：" + handout.blockedTargets.map(row => row.label).join("、")
+      + "；目标已保留，恢复触点后可重新演练。", "fault-block"));
+  }
+  return nodes;
+}
+
 function showHandout(handout, options) {
   const elements = [
     node("h2", handout.title), node("p", "板面 · " + handout.sourceName), properties(handout.timing),
   ];
   if (handout.note) elements.push(node("p", handout.note));
+  const faults = faultSheet(handout);
+  if (faults) elements.push(...faults);
   elements.push(
-    boardBox(handout.grid),
+    boardBox(handout.grid, undefined, undefined, {faultIds: handout.faultIds}),
     ...targetsContent(handout, options),
     ...promptContent(handout, options),
   );

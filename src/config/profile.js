@@ -16,6 +16,32 @@ function bounded(value, field, min, max) {
   return value;
 }
 
+function readFaults(value, ids) {
+  // 规范字段为 faults；兼容 broken / brokenContacts / faultIds 等别名。
+  const raw = Array.isArray(value?.faults) ? value.faults
+    : Array.isArray(value?.faultIds) ? value.faultIds
+    : Array.isArray(value?.broken) ? value.broken
+    : Array.isArray(value?.brokenContacts) ? value.brokenContacts
+    : Array.isArray(value?.damaged) ? value.damaged
+    : [];
+  if (raw.length > MAX_ITEMS) {
+    throw new Error('坏触点数量不能超过板面项目数');
+  }
+  const faults = [];
+  const seen = new Set();
+  for (const entry of raw) {
+    const id = typeof entry === 'string' ? entry
+      : entry && typeof entry === 'object' ? (entry.id ?? entry.itemId) : null;
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(id) || !ids.has(id)) {
+      throw new Error('坏触点须指向板面上的项目');
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    faults.push(id);
+  }
+  return faults;
+}
+
 export function validateProfile(value) {
   if (value?.version !== 1) throw new Error('无法读取此方案版本');
   const name = label(value.name, '方案名称', 40);
@@ -46,8 +72,9 @@ export function validateProfile(value) {
   if (!Array.isArray(value.targets) || value.targets.some(id => !ids.has(id))) {
     throw new Error('练习目标须指向板面中的项目');
   }
+  const faults = readFaults(value, ids);
   return {version: 1, name, mode: value.mode, key: value.key, dwell, minHold, longHold,
-    items, targets: [...value.targets]};
+    items, targets: [...value.targets], faults};
 }
 
 export function loadProfile(storage, fallback) {

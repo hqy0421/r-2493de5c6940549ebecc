@@ -63,6 +63,10 @@ export class RehearsalView {
 
   render() {
     const result = this.result;
+    if (result.blocked?.length) {
+      this.renderBlocked(result);
+      return;
+    }
     const marker = result.complete ? (result.targetCount ? "全部到达" : "无目标") : "在首处分歧后停止";
     const overview = properties([
       ["结果", marker],
@@ -77,6 +81,25 @@ export class RehearsalView {
       this.output.prepend(node("p", result.failure, "status error"));
     }
     this.download.disabled = result.rows.length === 0 && !result.failure;
+  }
+
+  renderBlocked(result) {
+    const rows = tableBox(["目标序号", "待练目标", "实体位置", "所在分支", "状态"],
+      result.blocked.map(row => [
+        row.index + 1,
+        row.label,
+        row.row != null ? "第 " + row.row + " 行第 " + row.col + " 列" : "—",
+        row.branchLabel ?? "—",
+        "坏触点 · 扫描不会停在此格",
+      ]), "开练前拦下的目标", "没有坏格目标");
+    const overview = properties([
+      ["结果", "未启动试按"],
+      ["待练目标", result.targetCount + " 个，其中 " + result.blocked.length + " 个在坏格"],
+      ["原目标", "全部保留，未改动目标序列"],
+      ["恢复方式", "在板面标记中恢复对应触点后重新试按"],
+    ]);
+    this.output.replaceChildren(node("p", result.failure, "status error fault-block"), overview, rows);
+    this.download.disabled = true;
   }
 
   export() {
